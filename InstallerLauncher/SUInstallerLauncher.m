@@ -192,7 +192,12 @@
             NSImage *icon = [[NSWorkspace sharedWorkspace] iconForFile:iconBundlePath];
             
             // Creating a bitmap representation at a specific size is much cheaper than asking for icon's TIFFRepresentation
-            const NSInteger imageDimensions = 64;
+            NSInteger imageDimensions;
+            if (@available(macOS 10.15, *)) {
+                imageDimensions = 64;
+            } else {
+                imageDimensions = 32;
+            }
             NSBitmapImageRep *iconBitmapRep = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL pixelsWide:imageDimensions pixelsHigh:imageDimensions bitsPerSample:8 samplesPerPixel:4 hasAlpha:YES isPlanar:NO colorSpaceName:NSCalibratedRGBColorSpace bytesPerRow:0 bitsPerPixel:0];
             
             [NSGraphicsContext saveGraphicsState];
