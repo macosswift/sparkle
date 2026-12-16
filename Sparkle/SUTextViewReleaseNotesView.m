@@ -363,38 +363,42 @@ static NSAttributedString *formatMarkdownAttributedString(NSAttributedString *or
     [_textView setContinuousSpellCheckingEnabled:NO];
     _textView.usesFontPanel = NO;
     _textView.editable = NO;
-    _textView.usesAdaptiveColorMappingForDarkAppearance = YES;
+    if (@available(macOS 10.14, *)) {
+        _textView.usesAdaptiveColorMappingForDarkAppearance = YES;
+    }
     
     [_scrollView setHasVerticalScroller:YES];
     [_scrollView setHasHorizontalScroller:NO];
     
     if (_prefersMarkdown) {
-        dispatch_queue_attr_t queuePriority = dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_USER_INITIATED, 0);
-        
-        dispatch_queue_t markdownDispatchQueue = dispatch_queue_create("org.sparkle-project.markdown-loader", queuePriority);
-        
-        dispatch_async(markdownDispatchQueue, ^{
-            NSError *loadMarkdownError = nil;
-            NSAttributedString *originalMarkdownAttributedString = [[NSAttributedString alloc] initWithMarkdownString:contents options:nil baseURL:baseURL error:&loadMarkdownError];
+        if (@available(macOS 12, *)) {
+            dispatch_queue_attr_t queuePriority = dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_USER_INITIATED, 0);
             
-            if (originalMarkdownAttributedString == nil) {
-                // Fallback to plain-text
+            dispatch_queue_t markdownDispatchQueue = dispatch_queue_create("org.sparkle-project.markdown-loader", queuePriority);
+            
+            dispatch_async(markdownDispatchQueue, ^{
+                NSError *loadMarkdownError = nil;
+                NSAttributedString *originalMarkdownAttributedString = [[NSAttributedString alloc] initWithMarkdownString:contents options:nil baseURL:baseURL error:&loadMarkdownError];
                 
-                NSAttributedString *attributedString = [[NSAttributedString alloc] initWithString:contents attributes:@{ NSFontAttributeName : [NSFont systemFontOfSize:(CGFloat)self->_fontPointSize] }];
-                
-                dispatch_async(dispatch_get_main_queue(), ^{
-                    [self _loadAttributedString:attributedString completionHandler:completionHandler];
-                });
-            } else {
-                NSAttributedString *formattedAttributedString = formatMarkdownAttributedString(originalMarkdownAttributedString, (CGFloat)self->_fontPointSize);
-                
-                dispatch_async(dispatch_get_main_queue(), ^{
-                    [self _loadAttributedString:formattedAttributedString completionHandler:completionHandler];
-                });
-            }
-        });
-        
-        return;
+                if (originalMarkdownAttributedString == nil) {
+                    NSAttributedString *attributedString = [[NSAttributedString alloc] initWithString:contents attributes:@{ NSFontAttributeName : [NSFont systemFontOfSize:(CGFloat)self->_fontPointSize] }];
+                    
+                    dispatch_async(dispatch_get_main_queue(), ^{
+                        [self _loadAttributedString:attributedString completionHandler:completionHandler];
+                    });
+                } else {
+                    NSAttributedString *formattedAttributedString = formatMarkdownAttributedString(originalMarkdownAttributedString, (CGFloat)self->_fontPointSize);
+                    
+                    dispatch_async(dispatch_get_main_queue(), ^{
+                        [self _loadAttributedString:formattedAttributedString completionHandler:completionHandler];
+                    });
+                }
+            });
+            
+            return;
+        } else {
+            SULog(SULogLevelDefault, @"Warning: falling back to plain text because markdown support requires macOS 12 or newer");
+        }
     }
     
     NSAttributedString *attributedString = [[NSAttributedString alloc] initWithString:contents attributes:@{ NSFontAttributeName : [NSFont systemFontOfSize:(CGFloat)_fontPointSize] }];
